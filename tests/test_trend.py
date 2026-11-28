@@ -15,6 +15,7 @@ ROOT = os.path.dirname(HERE)
 DATA = os.path.join(ROOT, "trend", "data", "s5-2026-10-29_2026-11-15.csv")
 
 spec = importlib.util.spec_from_file_location("trend", os.path.join(ROOT, "trend", "trend.py"))
+assert spec is not None and spec.loader is not None
 trend = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(trend)
 
@@ -62,7 +63,7 @@ class SenAndHolm(unittest.TestCase):
 
     def test_holm_adjusted_values_never_fall(self):
         out = trend.holm([0.2, 0.001, 0.04, 0.5, 0.013], 0.05)
-        ranked = sorted(zip([0.2, 0.001, 0.04, 0.5, 0.013], out))
+        ranked = sorted(zip([0.2, 0.001, 0.04, 0.5, 0.013], out, strict=True))
         adjusted = [a for _, (a, _) in ranked]
         self.assertEqual(adjusted, sorted(adjusted))
 
@@ -80,7 +81,8 @@ class PublishedResult(unittest.TestCase):
             cls.p[key] = trend.mann_kendall(x)[3]
             cls.slope[key] = trend.sen_slope(x)
         cls.holm = dict(zip([k for k, _, _ in trend.SERIES],
-                            trend.holm([cls.p[k] for k, _, _ in trend.SERIES], 0.05)))
+                            trend.holm([cls.p[k] for k, _, _ in trend.SERIES], 0.05),
+                            strict=True))
 
     def test_eighteen_days_and_their_totals(self):
         self.assertEqual(len(self.days), 18)

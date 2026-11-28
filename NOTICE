@@ -1,0 +1,32 @@
+sfgeo
+Copyright (c) 2026 Jerzy Siwecki
+
+Licensed under the MIT License. See LICENSE.
+
+--------------------------------------------------------------------------------
+Data sfgeo reads, and which is not in this repository
+--------------------------------------------------------------------------------
+
+The GeoIP file sfgeo maps addresses with is Tor's, shipped by Debian in the
+package tor-geoipdb and extracted from it on the box that runs sfgeo:
+
+  https://packages.debian.org/search?keywords=tor-geoipdb
+
+It is not included here and carries its own terms. According to its header,
+the copy used for the published numbers was converted from IPFire's location
+data.
+
+--------------------------------------------------------------------------------
+Data in this repository
+--------------------------------------------------------------------------------
+
+tests/fixtures/geoip is made up for the tests. Its mapping of ranges to
+countries is invented and says nothing about where any range is.
+
+trend/data/ holds daily totals of the owner's own measurement: arrivals at one
+Snowflake proxy, from Iran, from Russia and from everywhere else, 29 October
+to 15 November 2026. No address, hash or time finer than a day is in it.
+
+The addresses in the tests are documentation addresses (RFC 5737), random
+addresses generated at run time and never written down, and private addresses
+chosen for the tests.

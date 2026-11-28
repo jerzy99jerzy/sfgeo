@@ -29,6 +29,7 @@ Standard library only. Run from the repository root:
 
 The addresses are random; SFGEO_TEST_SEED=<int> repeats a run.
 """
+import contextlib
 import ipaddress
 import json
 import os
@@ -112,10 +113,13 @@ class Workload:
             "IP\n",
             f"IP {a}\n",
             f"IP {a} > 192.0.2.115.61004: UDP, length 20\n",
-            f"IP {'.'.join(str(a).split('.')[:3])}.{sport()} > 192.0.2.115.61004: UDP, length 20\n",
-            f"IP {'.'.join(str(b).split('.')[:3])}.256.{sport()} > 192.0.2.115.61004: UDP, length 20\n",
+            f"IP {'.'.join(str(a).split('.')[:3])}.{sport()} "
+            "> 192.0.2.115.61004: UDP, length 20\n",
+            f"IP {'.'.join(str(b).split('.')[:3])}.256.{sport()} "
+            "> 192.0.2.115.61004: UDP, length 20\n",
             f"IP {'.'.join(str(c).split('.')[:2])}\n",
-            f"IP6 2001:db8::{rng.randrange(1, 9999):x}.{sport()} > 2001:db8::1.61004: UDP, length 20\n",
+            f"IP6 2001:db8::{rng.randrange(1, 9999):x}.{sport()} "
+            "> 2001:db8::1.61004: UDP, length 20\n",
             f"tcpdump: listening on eth0, {a} {b} {c}\n",
             f"{a}.{sport()} > 192.0.2.115.61004: UDP, length 20\n",
             "IP " + "9" * 4096 + "\n",
@@ -242,7 +246,8 @@ class PrivacyInvariant(unittest.TestCase):
             if field == "new_clients":
                 # Two addresses can share a 24-bit hash and count once: with about
                 # 400 addresses that happens in roughly one run in two hundred.
-                self.assertIn(want - got, (0, 1, 2), f"{field}: {got} of {want} (SFGEO_TEST_SEED={SEED})")
+                self.assertIn(want - got, (0, 1, 2),
+                              f"{field}: {got} of {want} (SFGEO_TEST_SEED={SEED})")
             else:
                 self.assertEqual(got, want, f"{field} (SFGEO_TEST_SEED={SEED})")
 
@@ -293,10 +298,8 @@ class PrivacyInvariant(unittest.TestCase):
         run.p.stdin.flush()
         run.send(self.work.lines[half:], spread_s=WINDOW)
         mid_window()
-        try:
+        with contextlib.suppress(BrokenPipeError):
             run.p.stdin.close()
-        except BrokenPipeError:
-            pass
         rc = run.finish()
         errs = [e.rstrip(b"\n") for e in run.err]
         # Python reads stdin with surrogateescape, so the bytes arrive as text and the
@@ -338,15 +341,11 @@ class PrivacyInvariant(unittest.TestCase):
             fh.write("200,300,AA\n100,150,BB\n")
         self.addCleanup(os.unlink, fh.name)
         run = Run(geo=fh.name)
-        try:
+        with contextlib.suppress(BrokenPipeError):
             run.send(self.work.lines[:50], spread_s=0.2)
-        except BrokenPipeError:
-            pass
         rc = run.finish()
-        try:
+        with contextlib.suppress(BrokenPipeError):
             run.p.stdin.close()
-        except BrokenPipeError:
-            pass
         self.assertEqual(rc, 2)
         self.assertEqual(run.out, [])
         self.assertEqual(len(run.err), 1)

@@ -34,6 +34,7 @@ Windows are aligned to the clock (:00, :15, :30, :45). At each boundary it print
 
 | field | meaning |
 |---|---|
+| `v` | the format of the line: 1 in this version |
 | `start` | the window's label, local time |
 | `window_s`, `covered_s` | the window's length, and how much of it this process saw |
 | `partial` | present, and true, when `covered_s` is less than the window: the first window after a start, the last before a stop |
@@ -64,11 +65,15 @@ The rule sfgeo is built around is that an address must never reach a disk, a log
 python3 -m unittest discover -s tests -v
 ```
 
-Python 3.11 or newer, no packages, about twenty seconds. The same tests run in CI on every push.
+Python 3.11 or newer, no packages, about twenty seconds. The same tests run in CI, through `make verify`, on every push to `main`, on every tag and on every pull request.
 
 [`tests/test_privacy.py`](tests/test_privacy.py) is the privacy invariant as a test. It starts `sfgeo.py` the way systemd does, with the capture replaced by stdin, and feeds it made-up tcpdump lines: hundreds of random public addresses from the whole IPv4 space, private and reserved ones, and broken lines of every shape a capture or a cut pipe can produce. It cuts the input off in the middle of a window, stops sfgeo with SIGTERM in the middle of a window, sends bytes that are not text, and gives it a GeoIP file that does not load. Then it searches everything sfgeo wrote, on stdout and on stderr, for every address it was fed, in dotted, decimal, hexadecimal and raw form, and for anything with three dot-separated runs of digits. It fails if it finds one. It also fails if a line carries any field outside sfgeo's known output, so a new field cannot slip an address past the search, and it checks the counts against what was sent, so a run that silently dropped its input would not pass.
 
 [`tests/test_sfgeo.py`](tests/test_sfgeo.py) covers the filter, the GeoIP loader, counting, windows and the daily key change.
+
+[`tests/test_capture.py`](tests/test_capture.py) runs the one path the Pi runs and the privacy test does not: sfgeo started without `--stdin`, with a fake `tcpdump` first on the path that writes addresses to its own standard error. It fails if any of them reaches sfgeo's output.
+
+`make verify` is the whole gate, and the only thing CI runs: these tests under coverage, a check of this README against the code, the unit, the workflow and the data, a probe that breaks each guarantee in a copy of `sfgeo.py` and requires the tests to fail, and the repository's own hygiene and disclosure checks. It needs the tools pinned in `requirements-dev.txt`; [CONTRIBUTING.md](CONTRIBUTING.md) has the steps.
 
 On a running box the journal is the place to look:
 
@@ -131,7 +136,7 @@ cb11a2694ceaa06535206e9055dfcbe903afa6c08afd645702e5e83041092723  sfgeo.py
 python3 trend/trend.py trend/data/s5-2026-10-29_2026-11-15.csv
 ```
 
-```
+```text
 18 days, 2026-10-29 to 2026-11-15, 4151 arrivals
 
 series               S       z        p   Holm p  trend    Sen slope per day
@@ -151,6 +156,59 @@ Share of all arrivals in the first 5 days -> in the last 5 days:
 ```
 
 Each of the six daily series gets a two-sided [Mann-Kendall test](https://doi.org/10.2307/1907187) (normal approximation, with the tie and continuity corrections) and Sen's slope, and the six p-values go through [Holm's correction](https://www.jstor.org/stable/4615733). The shares are computed from the counts; the export's own share columns are rounded to 0.1 points, and rounding turns days that differ into ties. Standard library only; the implementation was checked against [pymannkendall](https://github.com/mmhs013/pymannkendall) and statsmodels, and `tests/test_trend.py` pins the published result to the data.
+
+## Repository
+
+```text
+sfgeo/
+├── README.md                this file
+├── sfgeo.py                 the counter, byte for byte as deployed
+├── systemd/
+│   └── sfgeo.service        its unit
+├── trend/
+│   ├── trend.py             the trend test behind part three
+│   └── data/                the daily numbers it ran on
+├── tests/
+│   ├── test_privacy.py      the privacy invariant
+│   ├── test_capture.py      the production capture path, tcpdump faked
+│   ├── test_sfgeo.py        filter, GeoIP loader, counting, windows, key
+│   ├── test_trend.py        the trend test, pinned to the published result
+│   ├── lint_claims.py       this README, checked against the tree
+│   ├── lint_disclosure.py   no lab identifier in a file or a commit
+│   ├── lint_hygiene.py      transfer files, paths, versions and tags
+│   ├── lint_layout.py       this map, checked against the tree
+│   ├── lint_mermaid.py      diagrams that render, the D2 copy in step
+│   ├── lint_prose.py        the writing rules a machine can check
+│   ├── _repo.py             helpers the checks share
+│   └── fixtures/            a made-up GeoIP file
+├── tools/
+│   ├── run_tests.py         the suite, refusing a run with no tests
+│   └── mutation.py          breaks each guarantee in a copy of the code
+├── docs/
+│   ├── ARCHITECTURE.md      what talks to what
+│   ├── architecture.d2      the same diagram in D2, with its render command
+│   ├── MECHANISMS.md        each mechanism, case by case, from the code
+│   ├── THREAT-MODEL.md      adversaries against sfgeo itself
+│   ├── METHODOLOGY.md       what a count may be used to claim, and the defect log
+│   ├── DECISIONS.md         what was decided or turned down, and what would reopen it
+│   ├── MVP.md               what finished means, per audience
+│   ├── RELEASING.md         tags, and releases of the counter
+│   └── WRITING.md           how text is written here
+├── .github/                 CI that runs make verify, Dependabot, the pull request checklist
+├── Makefile                 make verify, the only gate
+├── pyproject.toml           tool configuration
+├── requirements-dev.in      the gate's tools
+├── requirements-dev.txt     the same, pinned with their hashes
+├── CHANGELOG.md             releases, and the defects each one fixed
+├── TODO.md                  what is not done, with acceptance tests
+├── CONTRIBUTING.md          the invariants a change must keep
+├── ENGINEERING.md           the owner's engineering standard
+├── CLAUDE.md                rules for AI-assisted sessions
+├── SECURITY.md              how to report a flaw
+├── LICENSE
+├── NOTICE
+└── .gitignore
+```
 
 ## Security
 

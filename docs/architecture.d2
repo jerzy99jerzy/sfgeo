@@ -1,0 +1,38 @@
+# render: d2 --layout=elk docs/architecture.d2 docs/architecture.svg
+# The graph of the Mermaid diagram in docs/ARCHITECTURE.md, in D2. GitHub renders
+# only the Mermaid one; tests/lint_mermaid.py fails when the two stop drawing the
+# same nodes, labels and edges.
+
+direction: right
+
+nic: "network interface"
+bpf: "kernel filter: inbound UDP to the proxy's ports with the STUN cookie"
+td: "tcpdump, one text line per packet"
+loop: "main loop"
+parse: "a public IPv4 source?" {shape: diamond}
+canary: "parse_err or nonpublic_pkts"
+hmac: "24 bits of an HMAC with the day's key"
+table: "in the table, seen in the last 10 minutes?" {shape: diamond}
+geo: "GeoIP lookup in a local file"
+cc: "one arrival for the country"
+same: "no new arrival"
+timer: "timer thread, every 10 s"
+sockets: "socket count from /proc"
+boundary: "window boundary"
+line: "one JSON line on stdout"
+journal: "journald"
+
+nic -> bpf
+bpf -> td
+td -> loop: "pipe"
+loop -> parse
+parse -> canary: "no"
+parse -> hmac: "yes"
+hmac -> table
+table -> geo: "no"
+geo -> cc
+table -> same: "yes"
+timer -> sockets
+timer -> boundary
+boundary -> line
+line -> journal

@@ -18,12 +18,19 @@ Standard library only:
 
     python3 trend/trend.py trend/data/s5-2026-10-29_2026-11-15.csv
 """
+from __future__ import annotations
+
 import argparse
 import csv
 import math
 import statistics
 import sys
 from collections import Counter
+from collections.abc import Sequence
+from typing import Any
+
+# One day of the export: "day" is the date as text, every other value a number.
+Day = dict[str, Any]
 
 SERIES = [
     ("arrivals", "all arrivals", "count"),
@@ -35,7 +42,7 @@ SERIES = [
 ]
 
 
-def mann_kendall(x):
+def mann_kendall(x: Sequence[float]) -> tuple[int, float, float, float]:
     """Return (S, variance, z, two-sided p) for the series x, in time order."""
     n = len(x)
     if n < 3:
@@ -57,13 +64,14 @@ def mann_kendall(x):
     return s, var, z, p
 
 
-def sen_slope(x):
+def sen_slope(x: Sequence[float]) -> float:
     """Median of the pairwise slopes (x[j] - x[i]) / (j - i), per step."""
     n = len(x)
-    return statistics.median((x[j] - x[i]) / (j - i) for i in range(n - 1) for j in range(i + 1, n))
+    return statistics.median(
+        (x[j] - x[i]) / (j - i) for i in range(n - 1) for j in range(i + 1, n))
 
 
-def holm(pvalues, alpha):
+def holm(pvalues: Sequence[float], alpha: float) -> list[tuple[float, bool]]:
     """Holm's step-down procedure.
 
     Returns, in the input order, (adjusted p-value, rejected?) for each p-value.
@@ -81,16 +89,16 @@ def holm(pvalues, alpha):
             rejected[k] = True
         else:
             still = False
-    return list(zip(adjusted, rejected))
+    return list(zip(adjusted, rejected, strict=True))
 
 
-def end_share(days, key):
+def end_share(days: Sequence[Day], key: str) -> float:
     """A country's share of all arrivals over a run of days, in percent."""
-    return 100 * sum(d[key] for d in days) / sum(d["arrivals"] for d in days)
+    return float(100 * sum(d[key] for d in days) / sum(d["arrivals"] for d in days))
 
 
-def load(path):
-    days = []
+def load(path: str) -> list[Day]:
+    days: list[Day] = []
     with open(path, newline="", encoding="utf-8") as fh:
         for row in csv.DictReader(fh):
             if not row.get("_time"):
@@ -98,7 +106,8 @@ def load(path):
             iran, russia, arrivals = int(row["iran"]), int(row["russia"]), int(row["arrivals"])
             elsewhere = arrivals - iran - russia
             if "elsewhere" in row and row["elsewhere"] != "" and int(row["elsewhere"]) != elsewhere:
-                raise ValueError(f"{row['_time'][:10]}: elsewhere does not equal arrivals - iran - russia")
+                raise ValueError(
+                    f"{row['_time'][:10]}: elsewhere does not equal arrivals - iran - russia")
             days.append({
                 "day": row["_time"][:10],
                 "arrivals": arrivals,
@@ -112,8 +121,8 @@ def load(path):
     return days
 
 
-def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+def main(argv: Sequence[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("csv", help="Splunk export of search S5")
     ap.add_argument("--alpha", type=float, default=0.05, help="family-wise level (default 0.05)")
     ap.add_argument("--ends", type=int, default=5,
@@ -130,25 +139,28 @@ def main(argv=None):
     results = []
     for key, label, unit in SERIES:
         x = [d[key] for d in days]
-        s, var, z, p = mann_kendall(x)
-        results.append((key, label, unit, x, s, z, p, sen_slope(x)))
-    corrected = holm([r[6] for r in results], a.alpha)
+        s, _var, z, p = mann_kendall(x)
+        results.append((label, unit, s, z, p, sen_slope(x)))
+    corrected = holm([r[4] for r in results], a.alpha)
 
-    head = f"{'series':<17}{'S':>5}{'z':>8}{'p':>9}{'Holm p':>9}  {'trend':<6}{'Sen slope per day':>20}"
+    head = (f"{'series':<17}{'S':>5}{'z':>8}{'p':>9}{'Holm p':>9}  "
+            f"{'trend':<6}{'Sen slope per day':>20}")
     print(head)
     print("-" * len(head))
-    for (key, label, unit, x, s, z, p, slope), (p_adj, rejected) in zip(results, corrected):
+    for (label, unit, s, z, p, slope), (p_adj, rejected) in zip(results, corrected, strict=True):
         slope_txt = f"{slope:+.2f} {'pp' if unit == 'pp' else 'arrivals'}"
-        print(f"{label:<17}{s:>5}{z:>8.2f}{p:>9.4f}{p_adj:>9.4f}  {'yes' if rejected else 'no':<6}{slope_txt:>20}")
+        print(f"{label:<17}{s:>5}{z:>8.2f}{p:>9.4f}{p_adj:>9.4f}  "
+              f"{'yes' if rejected else 'no':<6}{slope_txt:>20}")
     print()
-    print(f"Holm at {a.alpha:g} over {len(results)} tests: 'yes' means the series still looks like a trend.")
+    print(f"Holm at {a.alpha:g} over {len(results)} tests: "
+          "'yes' means the series still looks like a trend.")
     print()
 
     n = a.ends
     print(f"Share of all arrivals in the first {n} days -> in the last {n} days:")
     for key, label in (("iran", "Iran"), ("russia", "Russia")):
-        f, l = end_share(days[:n], key), end_share(days[-n:], key)
-        print(f"  {label:<7} {f:5.1f}% -> {l:5.1f}%")
+        first, last = end_share(days[:n], key), end_share(days[-n:], key)
+        print(f"  {label:<7} {first:5.1f}% -> {last:5.1f}%")
 
 
 if __name__ == "__main__":
