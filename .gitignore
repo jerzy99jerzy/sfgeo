@@ -7,3 +7,9 @@ __pycache__/
 *.cap
 core
 core.*
+# What the gate leaves behind.
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/

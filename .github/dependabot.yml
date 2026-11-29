@@ -4,3 +4,9 @@ updates:
     directory: /
     schedule:
       interval: monthly
+  # requirements-dev.txt: the gate's tools, pinned with hashes. sfgeo itself has
+  # no dependency outside the standard library.
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly

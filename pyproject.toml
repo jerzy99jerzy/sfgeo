@@ -1,0 +1,52 @@
+# Tool configuration only. sfgeo is one file, installed by copying it (README,
+# "Running it"), so there is no [project] table and nothing to build: its
+# runtime dependency is the standard library, and the development tools that
+# `make verify` needs are pinned, with their hashes, in requirements-dev.txt.
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["sfgeo.py", "trend/trend.py", "tools", "tests"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+# Three levels, on purpose. sfgeo.py is the deployed 0.1.2 byte for byte, and
+# its hash is pinned (README, "The version behind the published numbers"):
+# annotating it would make it another file, so it is checked as written, at
+# mypy's default. The tests are checked at the default too: they predate the
+# gate, and the privacy test is quoted by the articles as it stands. Code
+# written with the gate, the trend script and the checks themselves, is held
+# to the strict flags, listed one by one because `strict` in an override
+# section applies to every module [measured: mypy 2.3.1, 2026-11-28].
+[[tool.mypy.overrides]]
+module = ["trend", "run_tests", "mutation", "_repo", "lint_claims", "lint_disclosure",
+          "lint_hygiene", "lint_layout", "lint_mermaid", "lint_prose"]
+check_untyped_defs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_untyped_calls = true
+disallow_any_generics = true
+warn_return_any = true
+strict_equality = true
+
+[tool.coverage.run]
+branch = true
+include = ["sfgeo.py", "trend/trend.py"]
+# The privacy test runs sfgeo.py as a child process, the way systemd does, so
+# the child is measured too; without it, main() would look untested.
+patch = ["subprocess"]
+parallel = true
+
+[tool.coverage.report]
+# A floor, a few points under the measurement, not a target (ENGINEERING.md,
+# section 2). Measured 2026-11-28, statements and branches together: sfgeo.py
+# 100%, trend/trend.py 95%. What trend.py misses is its __main__ guard, the
+# skip of a row with no date and the refusal of a series too short for --ends.
+fail_under = 95
+show_missing = true

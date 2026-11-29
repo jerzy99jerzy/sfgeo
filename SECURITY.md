@@ -9,4 +9,6 @@ Please report privately, not in a public issue:
 
 A test that reproduces the problem, in the style of [`tests/test_privacy.py`](tests/test_privacy.py), helps most.
 
+The adversaries sfgeo is built against, and what stands in their way, are in [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md).
+
 Supported: the latest tagged version.
