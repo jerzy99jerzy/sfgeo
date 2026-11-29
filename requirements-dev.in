@@ -2,4 +2,4 @@
 #   python -m piptools compile --generate-hashes --allow-unsafe --strip-extras requirements-dev.in
 coverage==7.17.5
 mypy==2.3.1
-ruff==0.16.9
+ruff==0.17.6
